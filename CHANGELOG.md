@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Lane and verifier prompts tell the agent to prefix every command with `cd <repo> &&`. A lane on a 33-line diff started in the wrong directory, so about half of its 74 shell commands failed and were re-run with a `cd`.
+
 ## 1.2.0
 
 - Security now checks agent and editor config the change adds or edits: Claude Code hooks and permission lists in `.claude/`, MCP server lists, agent instructions (`CLAUDE.md`, `AGENTS.md`, Cursor/Copilot rules), VS Code folder-open tasks, devcontainer commands, git hook managers and `.envrc`. A command that downloads and runs code, or text telling reviewers or agents what not to report, is a finding.
