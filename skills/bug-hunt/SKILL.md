@@ -53,7 +53,16 @@ Lanes: Security, Logic, Data & Deploy, UX/UI, Accessibility, Performance. A lane
 **Small diff** (≤ 3 files and ≤ 150 changed lines: `git diff --shortstat` plus the untracked files' lines): dispatch one agent instead of one per lane, with step 6's prompt where `<LANE>` lists the lanes that apply and `<lane-file>` lists their files. It returns one report per lane, in the report-format.md shape. Size changes how many lane agents run, never whether they run: even a one-line diff gets a lane agent and step 8's verifiers, and the main agent never does the lane or verifier work itself.
 
 ### 6. Dispatch the lanes — all in ONE message, in parallel
-Use the Agent tool (named Task in some harnesses; not the Workflow tool unless the user asked for a workflow). Don't set `model`/`effort`. Each prompt is:
+Use the Agent tool (named Task in some harnesses; not the Workflow tool unless the user asked for a workflow). Don't set `model`/`effort` unless the user's instructions name one for these agents.
+
+**Agent type**, by what the agent has to drive:
+
+| Agent | `subagent_type` |
+|---|---|
+| UX/UI and Accessibility lanes; a small-diff agent whose lanes include either; a verifier with a finding from either, or whose `Reproduce` line drives a browser | `general-purpose` (has the browser tools) |
+| Every other lane, small-diff agent and verifier | `bug-hunt:reviewer` (Bash, Read, Write and web lookup only, so it starts with about a third less context); `general-purpose` if that type isn't available |
+
+Each prompt is:
 
 ```
 You are the <LANE> lane of a bug hunt. Report only — edit no tracked files. Don't ask questions and don't assume: find out by reading code, running tests, querying the local DB or driving the local app. What you truly cannot establish goes under "Unverified" with what you tried.
@@ -88,7 +97,7 @@ Add every file and PID the lanes report to the cleanup list.
 - Keep `Caused by this change: no` findings in a separate list ("found on the way"). They are verified like the rest but never count toward the deploy verdict.
 
 ### 8. Verify every finding independently
-For each merged finding, dispatch a verifier (Agent tool, all in one message; put findings about the same function or effect in one verifier, so it can judge how their fixes interact). At most 6 verifiers per round: group by file when there are more findings, and if groups still exceed 6, verify the highest-severity ones and list the rest as unverified in section 5 of the report. Give it **only** the finding block, the repo/scope and the one-line titles of the other findings — not the lane's reasoning:
+For each merged finding, dispatch a verifier (Agent tool, all in one message, agent type from step 6's table; put findings about the same function or effect in one verifier, so it can judge how their fixes interact, but don't mix a finding that needs a browser with ones that don't unless they share that function or effect). At most 6 verifiers per round: group by file when there are more findings, and if groups still exceed 6, verify the highest-severity ones and list the rest as unverified in section 5 of the report. Give it **only** the finding block, the repo/scope and the one-line titles of the other findings — not the lane's reasoning:
 
 ```
 Independently verify the reported bug(s) below. Report only; edit no tracked files (a new test file for the reproduction is fine; give its path in your answer).
