@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- When a hunt starts its own isolated database, `You may run` leaves out MCP database tools, which would query the database in the project's MCP config instead of the isolated one.
+
 ## 1.3.1
 
 - An agent whose `You may run` line mentions MCP (an MCP server, an MCP tool id, a database reached through MCP) runs as `general-purpose`, because `bug-hunt:reviewer` has no MCP tools and could not confirm findings that way.
