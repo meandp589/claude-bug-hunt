@@ -39,7 +39,7 @@ The lane checklists are stack-neutral, but their worked examples come from web a
 
 Requirements: Claude Code with the Agent tool, `git` 2.38+, a POSIX shell (macOS, Linux or WSL); `gh` for GitHub PR numbers. The report is written as a Markdown file outside the repo; it is published elsewhere (e.g. as a claude.ai Artifact) only when your instructions say so, because it quotes your code.
 
-Cost: a full hunt starts up to six lane agents plus up to six verifiers per round, for at most two verification rounds. Small diffs (≤ 3 files, ≤ 150 lines) use one lane agent. Scopes over 60 files or 3,000 changed lines ask you to narrow first; lockfiles, generated and vendored files are not read line by line.
+Cost: a full hunt starts up to six lane agents plus up to six verifiers per round, for at most two verification rounds. Lanes and verifiers that need no browser run as `bug-hunt:reviewer`, an agent with only shell, file and web-lookup tools, which keeps their starting context small. Small diffs (≤ 3 files, ≤ 150 lines) use one lane agent. Scopes over 60 files or 3,000 changed lines ask you to narrow first; lockfiles, generated and vendored files are not read line by line.
 
 ## Evals
 
