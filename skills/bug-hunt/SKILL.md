@@ -59,7 +59,7 @@ Use the Agent tool (named Task in some harnesses; not the Workflow tool unless t
 
 | Agent | `subagent_type` |
 |---|---|
-| UX/UI and Accessibility lanes; a small-diff agent whose lanes include either; a verifier with a finding from either, or whose `Reproduce` line drives a browser | `general-purpose` (has the browser tools) |
+| UX/UI and Accessibility lanes; a small-diff agent whose lanes include either; a verifier with a finding from either, or whose `Reproduce` line drives a browser; any agent whose `You may run` line mentions MCP in any form (an MCP server, an MCP tool id, a database reached through MCP) | `general-purpose` (has the browser and MCP tools) |
 | Every other lane, small-diff agent and verifier | `bug-hunt:reviewer` (Bash, Read, Write and web lookup only, so it starts with about a third less context); `general-purpose` if that type isn't available |
 
 Each prompt is:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- An agent whose `You may run` line mentions MCP (an MCP server, an MCP tool id, a database reached through MCP) runs as `general-purpose`, because `bug-hunt:reviewer` has no MCP tools and could not confirm findings that way.
+
 ## 1.3.0
 
 - Lanes and verifiers that need no browser run as the new `bug-hunt:reviewer` agent, which has Bash, Read, Write and web lookup only. UX/UI, Accessibility and any verifier that drives a browser stay on `general-purpose`. A reviewer starts at about 46k tokens of context instead of 63k, and every later turn re-reads that context. On one real 29-file PR, each pair of lanes found the same findings: Logic (3 each, $1.54 vs $2.52), Security (none in either, $1.02 vs $1.12) and Data & Deploy (the same Low, $1.20 vs $1.79). These are single runs, and a repeat Logic run on the same agent type cost $1.97.
