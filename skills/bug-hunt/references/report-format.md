@@ -60,7 +60,7 @@ Scope reviewed: <files actually read>
 
 ### Safety facts
 - <the one or two facts this change is safe because of, in your lane> — proven | disproven | unproven
-  - Command: <the exact command or script you ran against the real code; "not run" when unproven>
+  - Command: <the exact command or script you ran against the real code; "not run" if nothing was run>
   - Output: <what it printed; for unproven, what stopped you and what would settle it>
 
 ### Out of lane

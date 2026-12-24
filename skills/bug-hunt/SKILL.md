@@ -20,7 +20,7 @@ Agents: <n> lane, <n> verifier
 Report: <path or link>
 ```
 
-`Agents` counts agents that were dispatched and returned. At least one lane agent runs on every hunt, and every finding is either covered by a verifier (one may cover several) or listed as unverified under step 8's limits; until both hold, the hunt isn't finished: go back and dispatch.
+`Agents` counts agents that were dispatched and returned. At least one lane agent runs on every hunt, and every finding is either covered by a verifier (one may cover several) or left without one under step 8's limits (listed as unverified, or `PLAUSIBLE` from the second round); until both hold, the hunt isn't finished: go back and dispatch.
 
 | Thought | Reality |
 |---|---|
@@ -140,7 +140,7 @@ Use the verifier's severity when it differs from the lane's, and show both in th
 
 A brand-new bug a verifier reports has not itself been verified. Run **at most one more round** for those; a brand-new bug from that second round is reported as `PLAUSIBLE` without another round.
 
-When the finding behind a `disproven` fact comes back `INTENDED` or `REJECTED`, correct the fact from the verifier's evidence before reporting it.
+When the finding behind a `disproven` fact comes back `INTENDED` or `REJECTED`, correct the fact from the verifier's evidence before reporting it. When step 7 cleared a `disproven` fact by a named source, restate the fact with that source.
 
 Drop `REJECTED` findings into the "Dropped after re-check" list with their one-line reason. Do not verify by re-reading the finder's argument yourself and agreeing with it.
 
