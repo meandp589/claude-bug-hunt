@@ -8,6 +8,26 @@ argument-hint: "[PR number | branch | commit range | path]"
 
 Goal: **a short, ranked list of bugs that are real**, each with where it is, how to trigger it and how to fix it, plus a plain statement of what was not checked. Lanes hunt in parallel, each in its own category only; then the findings are merged, de-duplicated, independently re-checked and ranked.
 
+## What every hunt ends with
+The terminal reply has these parts, in this order, in the user's language, whatever the diff's size:
+
+```
+<verdict line, with counts per severity>
+Why it's safe:
+- <fact the change depends on> — proven | disproven | unproven: `<command>` → <its result>
+Findings: <top items with file:line and fix, or "none">
+Agents: <n> lane, <n> verifier
+Report: <path or link>
+```
+
+`Agents` counts agents that were dispatched and returned. At least one lane agent runs on every hunt, plus a verifier for every finding (steps 5–8); if either number is short, the hunt isn't finished: go back and dispatch.
+
+| Thought | Reality |
+|---|---|
+| "It's two lines, I can see the bug myself" | Then you are finder and judge. Dispatch the lane agent; it costs a minute. |
+| "I already reproduced it" | The verifier also checks intent, severity and the fix. Dispatch it. |
+| "Tests pass, so it's safe" | Name the fact the change depends on and show a run that would fail if it were false. |
+
 ## Facts, not assumptions
 Never assume — find out. Every premise behind a finding, a severity or a "not a bug" verdict (what a function does, what a column holds, which statuses a row can reach, how a browser behaves, whether the local stack is up) is established by reading the code/SQL/docs, running a test, querying the local DB, or driving the local app. When something truly can't be established here (e.g. behaviour only on a real device or in production data), it is reported as **unverified**, with what was tried and what would settle it — never written as fact, and it keeps the finding below `CONFIRMED`. The main agent asks the user only for decisions that are theirs; facts are looked up.
 
@@ -94,10 +114,11 @@ Add every file and PID the lanes report to the cleanup list.
 - **Hunk coverage**: every hunk must be `checked` by at least one lane. A hunk no lane checked goes to the report's "not checked" section by name — or send one lane back to it.
 - `Out of lane` notes: if another lane already reported or checked it (see their "checked and fine" lines), drop the note; if the note itself names no wrong outcome, drop it; otherwise turn it into a `suspect` finding of the right lane, marked "from an Out of lane note". It goes straight to verification, and the verifier writes its `Intent check` and `Caused by this change` lines.
 - A lane's own finding without `Intent check` or `Caused by this change` goes back to its lane for those two lines before it is verified; the merger never fills them in.
+- **Safety facts**: from the lanes' `Safety facts`, keep the one or two that would do the most damage if false. Rerun each one's command yourself and compare the output; one that doesn't reproduce becomes `unproven`. A lane report without the section goes back to its lane for it. A `disproven` fact with no finding becomes a `suspect` finding and goes to step 8.
 - Keep `Caused by this change: no` findings in a separate list ("found on the way"). They are verified like the rest but never count toward the deploy verdict.
 
 ### 8. Verify every finding independently
-For each merged finding, dispatch a verifier (Agent tool, all in one message, agent type from step 6's table; put findings about the same function or effect in one verifier, so it can judge how their fixes interact, but don't mix a finding that needs a browser with ones that don't unless they share that function or effect). At most 6 verifiers per round: group by file when there are more findings, and if groups still exceed 6, verify the highest-severity ones and list the rest as unverified in section 5 of the report. Give it **only** the finding block, the repo/scope and the one-line titles of the other findings — not the lane's reasoning:
+For each merged finding, dispatch a verifier (Agent tool, all in one message, agent type from step 6's table; put findings about the same function or effect in one verifier, so it can judge how their fixes interact, but don't mix a finding that needs a browser with ones that don't unless they share that function or effect). At most 6 verifiers per round: group by file when there are more findings, and if groups still exceed 6, verify the highest-severity ones and list the rest as unverified in section 6 of the report. Give it **only** the finding block, the repo/scope and the one-line titles of the other findings — not the lane's reasoning:
 
 ```
 Independently verify the reported bug(s) below. Report only; edit no tracked files (a new test file for the reproduction is fine; give its path in your answer).
@@ -125,13 +146,14 @@ Drop `REJECTED` findings into the "Dropped after re-check" list with their one-l
 Order: Critical → High → Medium → Low; within a tier `CONFIRMED` (reproduced) before `PLAUSIBLE`; then by blast radius (money/data/many users first).
 
 Write the report in the user's language (section headings too), with code, paths, identifiers and commands left as they are. Where it goes: if the user's instructions name an output format, use it; otherwise write it to `<scratchpad>/bug-hunt-report-<short sha>.md` (never into the repo) and give the absolute path. Publish it anywhere off this machine (e.g. as an Artifact) only when the user's instructions or request ask for that, since the report quotes the repo's code. Sections in this order:
-1. **TL;DR** — one line verdict (e.g. "Ready to deploy" / "Don't deploy until 2 findings are fixed"), counts per severity. The verdict counts only findings caused by this change; the "found on the way" count is shown next to it, separately. `PLAUSIBLE` Critical/High findings count toward the verdict like `CONFIRMED` ones (not reproduced is not proven safe) and the verdict line says how many of them are not reproduced.
-2. **Findings** — ranked, each with: severity, lanes, `file:line`, what goes wrong, the intent source checked, how to reproduce, fix, verification result with its evidence (test path + command, or query + output).
-3. **Found on the way, not caused by this change** — verified findings with `Caused by this change: no`, ranked the same way, each saying where it already was. An empty section is written as "None".
-4. **Dropped after re-check** — rejected findings, `INTENDED` ones with their source, and ones rated below Low, one line each with why (and the corrected fix if the verifier gave one).
-5. **Unverified / not checked** — N/A lanes, files left out of the hunk list, each lane's "Not checked" and "Unverified" items with what was tried and what would settle each, the scope narrowing if any, and "read-only review" if step 1 chose it. No item here is phrased as fact.
+1. **TL;DR** — one line verdict (e.g. "Ready to deploy" / "Don't deploy until 2 findings are fixed"), counts per severity. The verdict counts only findings caused by this change; the "found on the way" count is shown next to it, separately. `PLAUSIBLE` Critical/High findings count toward the verdict like `CONFIRMED` ones (not reproduced is not proven safe) and the verdict line says how many of them are not reproduced. An unproven safety fact (section 2) goes in the verdict line too: "Ready to deploy, except that <fact> is unproven".
+2. **Why it's safe** — the one or two safety facts kept in step 7, each marked proven, disproven or unproven, with the command and its output. "Tests pass" and "no bugs found" are not safety facts.
+3. **Findings** — ranked, each with: severity, lanes, `file:line`, what goes wrong, the intent source checked, how to reproduce, fix, verification result with its evidence (test path + command, or query + output).
+4. **Found on the way, not caused by this change** — verified findings with `Caused by this change: no`, ranked the same way, each saying where it already was. An empty section is written as "None".
+5. **Dropped after re-check** — rejected findings, `INTENDED` ones with their source, and ones rated below Low, one line each with why (and the corrected fix if the verifier gave one).
+6. **Unverified / not checked** — N/A lanes, files left out of the hunk list, each lane's "Not checked" and "Unverified" items with what was tried and what would settle each, the scope narrowing if any, and "read-only review" if step 1 chose it. No item here is phrased as fact.
 
-In the terminal reply give only the link or path, the verdict line and the top items. Don't fix anything unless the user asks; when they do, fix from the top, one finding at a time, each with a failing test first where one can exist.
+The terminal reply is the template at the top of this file, nothing more. Don't fix anything unless the user asks; when they do, fix from the top, one finding at a time, each with a failing test first where one can exist.
 
 ### 10. Clean up
 After the report is written:
