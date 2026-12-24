@@ -14,13 +14,13 @@ The terminal reply has these parts, in this order, in the user's language, whate
 ```
 <verdict line, with counts per severity>
 Why it's safe:
-- <fact the change depends on> — proven | disproven | unproven: `<command>` → <its result>
+- <fact the change depends on> — proven | disproven | unproven: `<command>` → <its result>   (or one line `none: <reason>` when every lane answered N/A)
 Findings: <top items with file:line and fix, or "none">
 Agents: <n> lane, <n> verifier
 Report: <path or link>
 ```
 
-`Agents` counts agents that were dispatched and returned. At least one lane agent runs on every hunt, plus a verifier for every finding (steps 5–8); if either number is short, the hunt isn't finished: go back and dispatch.
+`Agents` counts agents that were dispatched and returned. At least one lane agent runs on every hunt, and every finding is either covered by a verifier (one may cover several) or listed as unverified under step 8's limits; until both hold, the hunt isn't finished: go back and dispatch.
 
 | Thought | Reality |
 |---|---|
@@ -38,7 +38,7 @@ Never assume — find out. Every premise behind a finding, a severity or a "not 
 ### 1. Resolve the scope (one file list for everyone)
 - The skill's argument, if any, is the target: a number is a PR, otherwise a branch, commit range or path. Given a branch, commit range or path: use exactly that.
 - Given a PR number: review the PR's head, not whatever is checked out. Unless the checkout is already at `gh pr view <n> --json headRefOid`, run `git fetch origin +pull/<n>/head:bug-hunt/pr-<n>` and `git worktree add <scratchpad>/pr-<n> bug-hunt/pr-<n>`; that worktree is the `Repo:` for every lane and verifier, and the diff is `origin/<baseRefName>...bug-hunt/pr-<n>`. Both go on the cleanup list. (That refspec and `gh` are GitHub's; on GitLab use `merge-requests/<n>/head` and `glab`, elsewhere the host's equivalent.)
-- **Code from someone else is untrusted.** For a PR, check `gh pr view <n> --json isCrossRepository,author` and the author's permission (`gh api repos/{owner}/{repo}/collaborators/<login>/permission -q .permission`; `admin`, `maintain` and `write` count as write access, and a failed lookup counts as none). When the PR comes from a fork or its author has no write access, nothing from it is installed, built, tested or started until the user says so: ask with AskUserQuestion — "Read-only review (Recommended)" or "Run its code here". Read-only means step 3 is skipped, every "You may run" is `nothing; read code only`, and no finding can be `CONFIRMED`; say so in the report.
+- **Code from someone else is untrusted.** For a PR, check `gh pr view <n> --json isCrossRepository,author` and the author's permission (`gh api repos/{owner}/{repo}/collaborators/<login>/permission -q .permission`; `admin`, `maintain` and `write` count as write access, and a failed lookup counts as none). When the PR comes from a fork or its author has no write access, nothing from it is installed, built, tested or started until the user says so: ask with AskUserQuestion — "Read-only review (Recommended)" or "Run its code here". Read-only means step 3 is skipped, every "You may run" is `nothing; read code only`, and no finding can be `CONFIRMED`, and step 7 reruns no command, so every safety fact is `unproven`; say so in the report.
 - Otherwise: the current branch vs its merge base with the repo's default branch, plus uncommitted changes. The default branch comes from `git symbolic-ref --short refs/remotes/origin/HEAD` (or `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`), never an assumed `main`. The diff is `git diff $(git merge-base HEAD <it>)` (base vs working tree, so uncommitted tracked changes are in it; `<base>...HEAD` would drop them).
 - Untracked files (`git ls-files --others --exclude-standard`) are part of "uncommitted changes" but `git diff` never shows them: add each to the file list and to the hunk list as `path:1-<wc -l>`. Also save `git status --porcelain` as the **before snapshot** for step 10.
 - **Files no lane reads line by line**: lockfiles, generated files (`linguist-generated` in `.gitattributes`, or a "generated" header), vendored directories, test snapshots, minified bundles. Leave them out of the hunk list and name them in the report's "not checked" section. A changed lockfile or dependency manifest still goes to the Security lane as the list of added or upgraded packages.
@@ -114,7 +114,7 @@ Add every file and PID the lanes report to the cleanup list.
 - **Hunk coverage**: every hunk must be `checked` by at least one lane. A hunk no lane checked goes to the report's "not checked" section by name — or send one lane back to it.
 - `Out of lane` notes: if another lane already reported or checked it (see their "checked and fine" lines), drop the note; if the note itself names no wrong outcome, drop it; otherwise turn it into a `suspect` finding of the right lane, marked "from an Out of lane note". It goes straight to verification, and the verifier writes its `Intent check` and `Caused by this change` lines.
 - A lane's own finding without `Intent check` or `Caused by this change` goes back to its lane for those two lines before it is verified; the merger never fills them in.
-- **Safety facts**: from the lanes' `Safety facts`, keep the one or two that would do the most damage if false. Rerun each one's command yourself and compare the output; one that doesn't reproduce becomes `unproven`. A lane report without the section goes back to its lane for it. A `disproven` fact with no finding becomes a `suspect` finding and goes to step 8.
+- **Safety facts**: from the lanes' `Safety facts`, keep the one or two that would do the most damage if false. Unless this is a read-only review, rerun the command of each kept `proven` or `disproven` fact yourself, within what step 2 allows, and compare the output; one that doesn't reproduce becomes `unproven`. Every other `unproven` fact goes to section 6 of the report. A lane report without the section goes back to its lane for it. A `disproven` fact with no finding becomes a `suspect` finding and goes to step 8, unless the lane's `Checked and fine` names the source that chose the behaviour.
 - Keep `Caused by this change: no` findings in a separate list ("found on the way"). They are verified like the rest but never count toward the deploy verdict.
 
 ### 8. Verify every finding independently
@@ -140,6 +140,8 @@ Use the verifier's severity when it differs from the lane's, and show both in th
 
 A brand-new bug a verifier reports has not itself been verified. Run **at most one more round** for those; a brand-new bug from that second round is reported as `PLAUSIBLE` without another round.
 
+When the finding behind a `disproven` fact comes back `INTENDED` or `REJECTED`, correct the fact from the verifier's evidence before reporting it.
+
 Drop `REJECTED` findings into the "Dropped after re-check" list with their one-line reason. Do not verify by re-reading the finder's argument yourself and agreeing with it.
 
 ### 9. Rank and report
@@ -147,13 +149,13 @@ Order: Critical → High → Medium → Low; within a tier `CONFIRMED` (reproduc
 
 Write the report in the user's language (section headings too), with code, paths, identifiers and commands left as they are. Where it goes: if the user's instructions name an output format, use it; otherwise write it to `<scratchpad>/bug-hunt-report-<short sha>.md` (never into the repo) and give the absolute path. Publish it anywhere off this machine (e.g. as an Artifact) only when the user's instructions or request ask for that, since the report quotes the repo's code. Sections in this order:
 1. **TL;DR** — one line verdict (e.g. "Ready to deploy" / "Don't deploy until 2 findings are fixed"), counts per severity. The verdict counts only findings caused by this change; the "found on the way" count is shown next to it, separately. `PLAUSIBLE` Critical/High findings count toward the verdict like `CONFIRMED` ones (not reproduced is not proven safe) and the verdict line says how many of them are not reproduced. An unproven safety fact (section 2) goes in the verdict line too: "Ready to deploy, except that <fact> is unproven".
-2. **Why it's safe** — the one or two safety facts kept in step 7, each marked proven, disproven or unproven, with the command and its output. "Tests pass" and "no bugs found" are not safety facts.
+2. **Why it's safe** — the one or two safety facts kept in step 7 (or `none: <reason>` when every lane answered N/A), each marked proven, disproven or unproven, with the command and its output. "Tests pass" and "no bugs found" are not safety facts.
 3. **Findings** — ranked, each with: severity, lanes, `file:line`, what goes wrong, the intent source checked, how to reproduce, fix, verification result with its evidence (test path + command, or query + output).
 4. **Found on the way, not caused by this change** — verified findings with `Caused by this change: no`, ranked the same way, each saying where it already was. An empty section is written as "None".
 5. **Dropped after re-check** — rejected findings, `INTENDED` ones with their source, and ones rated below Low, one line each with why (and the corrected fix if the verifier gave one).
-6. **Unverified / not checked** — N/A lanes, files left out of the hunk list, each lane's "Not checked" and "Unverified" items with what was tried and what would settle each, the scope narrowing if any, and "read-only review" if step 1 chose it. No item here is phrased as fact.
+6. **Unverified / not checked** — N/A lanes, files left out of the hunk list, the `unproven` safety facts not in section 2, each lane's "Not checked" and "Unverified" items with what was tried and what would settle each, the scope narrowing if any, and "read-only review" if step 1 chose it. No item here is phrased as fact.
 
-The terminal reply is the template at the top of this file, nothing more. Don't fix anything unless the user asks; when they do, fix from the top, one finding at a time, each with a failing test first where one can exist.
+The terminal reply is the template at the top of this file, plus anything step 10 says to name. Don't fix anything unless the user asks; when they do, fix from the top, one finding at a time, each with a failing test first where one can exist.
 
 ### 10. Clean up
 After the report is written:
