@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Every lane names the one or two facts the change is safe because of, each proven, disproven or unproven with the command and its output. The main agent reruns the ones it keeps (never in a read-only review), the report has a "Why it's safe" section, and an unproven fact shows in the verdict line. In the 1.3.2 baseline no run did this (0 of 3); once the reply template moved to the top of `SKILL.md`, 10 of 13 did (`clean-change` 5 of 6, `patched-library` 5 of 7). The last wording fixes came after those runs.
+- The reply template and the rule that every hunt dispatches a lane agent and a verifier per finding now sit at the top of `SKILL.md`. On tiny diffs the main agent often did the review itself: 0 or 1 agents in the 3 baseline runs. In the 13 runs after, every one dispatched a lane agent, and 12 also a verifier (the other had no findings). Eval cost for these small cases went from about $0.52 to $0.78 a run.
+- Logic checklist: "Where grep stops" (installed library source and patches, cleanup order, other readers of the same data, old clients, flag states).
+- New eval case `patched-library`, and a `safety-facts` grader there and in `clean-change`. 1.3.2 already found the planted bug in `patched-library` (2 of 2), so that part guards against regressions.
+- `clean-change` now needs one agent call instead of two: a hunt that finds nothing has nothing to verify.
+
 ## 1.3.2
 
 - When a hunt starts its own isolated database, `You may run` leaves out MCP database tools, which would query the database in the project's MCP config instead of the isolated one.

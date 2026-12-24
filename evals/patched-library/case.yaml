@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: patched-library
+description: A small simplification that is safe by the library's README but loses data with the patched version the repo installs.
+tags: [recall, blast-radius]
+context:
+  scaffold_script: fixture.sh

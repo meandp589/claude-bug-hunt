@@ -24,6 +24,7 @@
 - **Observability**: a failure on a changed path that is caught and dropped with no log, metric or error report; logging or error reporting the change removed from a failure path; a failure logged at a level that production filters out.
 - **Contracts**: renamed/removed field still read elsewhere; changed function signature with old callers; DB function parameters vs the client's call; enum/status lists that must match in several places; for a library or public API, a breaking change shipped without the version bump or changelog entry its consumers rely on.
 - **Docs that now lie**: a README, CLAUDE.md, API doc or code comment in the repo that states a command, option or behaviour this change altered.
+- **Where grep stops**: behaviour a symbol search in the repo won't show. The installed source of each library function the change starts or stops relying on (the version in the lockfile, plus `patches/`), not its README; the order of cleanup, unmount and async effects; JSON, DB functions and triggers read by other code or another language; installed apps, cached pages and queued offline requests that still use the old shape; both states of a feature flag.
 - **Data shapes**: legacy rows (nulls, old formats) the new code assumes away; arrays assumed non-empty; ids assumed to exist.
 - **Copy-paste and inversion**: wrong variable, inverted condition, `<` vs `<=`, `&&` vs `||`, a filter that should exclude a kind but doesn't.
 - **Migrations and deploy order**: only when the Data & Deploy lane is N/A — then use its checklist (`data-deploy.md`).
